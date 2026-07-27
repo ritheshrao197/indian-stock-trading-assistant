@@ -55,7 +55,15 @@ export class ChartDataService {
     
     const mockData: ChartDataPoint[] = [];
     const date = new Date();
-    date.setDate(date.getDate() - 100);
+    
+    let timeStep = 24 * 60 * 60 * 1000;
+    if (this.timeframe === '5m') timeStep = 5 * 60 * 1000;
+    else if (this.timeframe === '15m') timeStep = 15 * 60 * 1000;
+    else if (this.timeframe === '1h') timeStep = 60 * 60 * 1000;
+    else if (this.timeframe === '1W') timeStep = 7 * 24 * 60 * 60 * 1000;
+    else if (this.timeframe === '1M') timeStep = 30 * 24 * 60 * 60 * 1000;
+    
+    date.setTime(date.getTime() - (100 * timeStep));
     
     let price = basePrice * 0.95;
     for (let i = 0; i < 100; i++) {
@@ -66,8 +74,13 @@ export class ChartDataService {
       const low = Math.min(open, close) - (Math.random() * (basePrice * 0.005));
       const volume = Math.round(100000 + Math.random() * 5000000);
       
+      let dateString = date.toISOString().split('T')[0];
+      if (this.timeframe.includes('m') || this.timeframe.includes('h')) {
+        dateString = date.toISOString().replace('T', ' ').split('.')[0];
+      }
+      
       mockData.push({
-        date: date.toISOString().split('T')[0],
+        date: dateString,
         open,
         high,
         low,
@@ -76,7 +89,7 @@ export class ChartDataService {
       });
       
       price = close;
-      date.setDate(date.getDate() + 1);
+      date.setTime(date.getTime() + timeStep);
     }
     
     this.data = mockData;

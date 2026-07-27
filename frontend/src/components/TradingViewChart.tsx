@@ -76,7 +76,7 @@ export function TradingViewChart({
 }: TradingViewChartProps) {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<any> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const indicatorSeriesRef = useRef<{ [key: string]: ISeriesApi<any> }>({});
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -230,28 +230,35 @@ export function TradingViewChart({
   const updateChartData = useCallback((newData: any[]) => {
     if (!candleSeriesRef.current || !volumeSeriesRef.current) return;
 
-    // Format candlestick data
-    const candleData: CandlestickData[] = newData.map((item) => ({
-      time: (new Date(item.date).getTime() / 1000) as UTCTimestamp,
-      open: item.open,
-      high: item.high,
-      low: item.low,
-      close: item.close,
-    }));
-
     // Format volume data
     const volumeData: HistogramData[] = newData.map((item) => ({
       time: (new Date(item.date).getTime() / 1000) as UTCTimestamp,
       value: item.volume,
       color: item.close >= item.open ? '#22c55e' : '#ef4444',
     }));
-
-    candleSeriesRef.current.setData(candleData);
     volumeSeriesRef.current.setData(volumeData);
+
+    // Format and set main series data based on chartType
+    if (chartType === 'candle') {
+      const candleData: CandlestickData[] = newData.map((item) => ({
+        time: (new Date(item.date).getTime() / 1000) as UTCTimestamp,
+        open: item.open,
+        high: item.high,
+        low: item.low,
+        close: item.close,
+      }));
+      candleSeriesRef.current.setData(candleData);
+    } else {
+      const lineData: LineData[] = newData.map((item) => ({
+        time: (new Date(item.date).getTime() / 1000) as UTCTimestamp,
+        value: item.close,
+      }));
+      candleSeriesRef.current.setData(lineData);
+    }
 
     // Update indicators
     updateIndicators(newData);
-  }, [updateIndicators]);
+  }, [updateIndicators, chartType]);
 
   // Initialize chart
   useEffect(() => {
@@ -296,18 +303,35 @@ export function TradingViewChart({
 
     chartRef.current = chart;
 
-    // Create candlestick series
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#22c55e',
-      downColor: '#ef4444',
-      borderVisible: true,
-      borderUpColor: '#22c55e',
-      borderDownColor: '#ef4444',
-      wickUpColor: '#22c55e',
-      wickDownColor: '#ef4444',
-      priceScaleId: 'right',
-    });
-    candleSeriesRef.current = candleSeries;
+    // Create main series based on chartType
+    let mainSeries;
+    if (chartType === 'candle') {
+      mainSeries = chart.addSeries(CandlestickSeries, {
+        upColor: '#22c55e',
+        downColor: '#ef4444',
+        borderVisible: true,
+        borderUpColor: '#22c55e',
+        borderDownColor: '#ef4444',
+        wickUpColor: '#22c55e',
+        wickDownColor: '#ef4444',
+        priceScaleId: 'right',
+      });
+    } else if (chartType === 'line') {
+      mainSeries = chart.addSeries(LineSeries, {
+        color: '#3b82f6',
+        lineWidth: 2,
+        priceScaleId: 'right',
+      });
+    } else { // area
+      mainSeries = chart.addSeries(AreaSeries, {
+        topColor: 'rgba(59, 130, 246, 0.4)',
+        bottomColor: 'rgba(59, 130, 246, 0.0)',
+        lineColor: '#3b82f6',
+        lineWidth: 2,
+        priceScaleId: 'right',
+      });
+    }
+    candleSeriesRef.current = mainSeries;
 
     // Create volume series
     const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -346,7 +370,7 @@ export function TradingViewChart({
     // Add crosshair move handler
     chart.subscribeCrosshairMove((param) => {
       if (param.time) {
-        const data = param.seriesData.get(candleSeries) as any;
+        const data = param.seriesData.get(mainSeries) as any;
         if (data && data.close !== undefined) {
           setCrosshairPrice(data.close);
           setCrosshairTime(new Date(param.time as number * 1000).toLocaleString());
@@ -364,7 +388,7 @@ export function TradingViewChart({
       volumeSeriesRef.current = null;
       chartRef.current = null;
     };
-  }, [isFullscreen, data, updateChartData]);
+  }, [isFullscreen, data, updateChartData, chartType]);
 
   // Apply candlestick patterns as markers
   useEffect(() => {

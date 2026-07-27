@@ -6,7 +6,24 @@ import asyncio
 import random
 import pandas as pd
 
+import numpy as np
+
 app = FastAPI(title="AI Trading Assistant API", version="1.0.0")
+
+def sanitize_numpy(obj):
+    if isinstance(obj, dict):
+        return {k: sanitize_numpy(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [sanitize_numpy(x) for x in obj]
+    elif isinstance(obj, (np.integer, int)):
+        return int(obj)
+    elif isinstance(obj, (np.floating, float)):
+        return float(obj)
+    elif isinstance(obj, np.ndarray):
+        return [sanitize_numpy(x) for x in obj.tolist()]
+    elif isinstance(obj, np.bool_):
+        return bool(obj)
+    return obj
 
 class ConnectionManager:
     def __init__(self):
@@ -37,23 +54,36 @@ async def analyze_stock(symbol: str, exchange: str = "NSE"):
     recommender = AIRecommender(analysis)
     recommendation = recommender.generate_recommendation()
     
-    return {
+    return sanitize_numpy({
         "symbol": symbol,
         "analysis": analysis,
         "recommendation": recommendation
-    }
+    })
 
 @app.get("/api/stock/historical/{symbol}")
 async def get_historical_data(symbol: str, interval: str = "1D"):
+    interval_mapping = {
+        "5m": ("60d", "5m"),
+        "15m": ("60d", "15m"),
+        "1h": ("730d", "1h"),
+        "1D": ("1y", "1d"),
+        "1W": ("5y", "1wk"),
+        "1M": ("10y", "1mo"),
+    }
+    period, yf_interval = interval_mapping.get(interval, ("1y", "1d"))
+    
     analyzer = StockAnalyzer(symbol, exchange="NSE")
-    success = await analyzer.fetch_data()
+    success = await analyzer.fetch_data(period=period, interval=yf_interval)
     if not success or analyzer.data is None or analyzer.data.empty:
         return {"error": f"Failed to fetch data for symbol {symbol}"}
     
     chart_data = []
     df = analyzer.data
     for index, row in df.iterrows():
-        date_str = index.strftime("%Y-%m-%d")
+        if yf_interval in ["5m", "15m", "1h"]:
+            date_str = index.strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            date_str = index.strftime("%Y-%m-%d")
         chart_data.append({
             "date": date_str,
             "open": float(row["Open"]),
@@ -173,7 +203,7 @@ async def get_daily_scans():
             }
         ]
         
-    return {"picks": picks}
+    return sanitize_numpy({"picks": picks})
 
 @app.websocket("/ws/{symbol}")
 async def websocket_endpoint(websocket: WebSocket, symbol: str):

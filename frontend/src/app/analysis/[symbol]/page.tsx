@@ -1,10 +1,11 @@
 'use client';
 
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
 import { TradingViewChart } from '@/components/TradingViewChart';
 import { useChartData } from '@/hooks/useChartData';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function StockAnalysisPage() {
@@ -12,6 +13,27 @@ export default function StockAnalysisPage() {
   const symbol = (params.symbol as string) || "RELIANCE";
   const [timeframe, setTimeframe] = useState('1D');
   const { data, loading, indicators, refresh } = useChartData(symbol, timeframe);
+
+  const [aiReport, setAiReport] = useState<any>(null);
+  const [loadingReport, setLoadingReport] = useState(true);
+
+  useEffect(() => {
+    const fetchReport = async () => {
+      setLoadingReport(true);
+      try {
+        const response = await fetch(`/api/v1/analyze/${symbol}`);
+        if (response.ok) {
+          const result = await response.json();
+          setAiReport(result);
+        }
+      } catch (error) {
+        console.error("Failed to fetch AI report:", error);
+      } finally {
+        setLoadingReport(false);
+      }
+    };
+    fetchReport();
+  }, [symbol]);
 
   const handleTimeframeChange = (tf: string) => {
     setTimeframe(tf);
@@ -46,20 +68,67 @@ export default function StockAnalysisPage() {
         </TabsContent>
  
         <TabsContent value="analysis">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="p-4">
-              <h3 className="font-semibold mb-2 text-white">Technical Analysis</h3>
-              <p className="text-xs text-slate-400">AI scanning reveals major supports and trend direction metrics.</p>
-            </Card>
-            <Card className="p-4">
-              <h3 className="font-semibold mb-2 text-white">Fundamental Analysis</h3>
-              <p className="text-xs text-slate-400">Balance sheet return metrics (ROE, ROCE) and valuation metrics.</p>
-            </Card>
-            <Card className="p-4">
-              <h3 className="font-semibold mb-2 text-white">Volume Analysis</h3>
-              <p className="text-xs text-slate-400">Institutional smart money profile and Put Call Ratio indicators.</p>
-            </Card>
-          </div>
+          {loadingReport ? (
+            <div className="flex flex-col items-center py-12 space-y-4">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+              <p className="text-xs text-slate-500">Generating AI recommendation report...</p>
+            </div>
+          ) : aiReport ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <Card className="p-6 bg-[#090d18] border border-[rgba(255,255,255,0.04)] flex flex-col space-y-4">
+                <span className="text-[10px] text-indigo-400 uppercase tracking-widest font-black">AI Signal</span>
+                <div className="flex justify-between items-center">
+                  <h3 className="text-2xl font-black text-white">{aiReport.recommendation?.recommendation || "BUY"}</h3>
+                  <Badge className="bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 px-2.5 py-1 text-xs font-black">
+                    {aiReport.recommendation?.confidence || 85}% Conf.
+                  </Badge>
+                </div>
+                
+                <div className="space-y-3 pt-3 border-t border-slate-800">
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase">Best Setup Strategy</span>
+                    <p className="text-sm font-semibold text-slate-200 mt-0.5">{aiReport.recommendation?.best_strategy || "EMA Cross"}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 bg-[#060910] p-3 rounded-xl text-center">
+                    <div>
+                      <p className="text-[9px] text-slate-500 uppercase">Target 1</p>
+                      <p className="text-sm font-black text-emerald-400">₹{aiReport.recommendation?.targets?.target_1?.toFixed(2) || "0.00"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] text-slate-500 uppercase">Stop Loss</p>
+                      <p className="text-sm font-black text-rose-400">₹{aiReport.recommendation?.stop_loss?.toFixed(2) || "0.00"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-800 space-y-2">
+                  <span className="text-[10px] text-slate-500 uppercase">Sector & Fundamentals</span>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-[#0b101c] p-2 rounded-lg">
+                      <p className="text-slate-500 text-[10px]">P/E Ratio</p>
+                      <p className="font-extrabold text-slate-200 mt-0.5">{aiReport.analysis?.fundamental_data?.pe_ratio?.toFixed(2) || "N/A"}</p>
+                    </div>
+                    <div className="bg-[#0b101c] p-2 rounded-lg">
+                      <p className="text-slate-500 text-[10px]">ROE</p>
+                      <p className="font-extrabold text-slate-200 mt-0.5">{aiReport.analysis?.fundamental_data?.roe?.toFixed(1) || "N/A"}%</p>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              <Card className="md:col-span-2 p-6 bg-[#090d18] border border-[rgba(255,255,255,0.04)] flex flex-col space-y-4">
+                <span className="text-[10px] text-indigo-400 uppercase tracking-widest font-black">AI Deep Analysis Report</span>
+                <h3 className="text-lg font-bold text-white">Technical & Structural Reasoning</h3>
+                <div className="p-4 bg-slate-950/60 rounded-xl leading-relaxed text-slate-300 text-xs whitespace-pre-wrap">
+                  {aiReport.recommendation?.explanation || "No explanation data available."}
+                </div>
+              </Card>
+            </div>
+          ) : (
+            <div className="text-center py-12 text-slate-500">
+              Failed to load AI recommendation report. Please check if the backend API is online.
+            </div>
+          )}
         </TabsContent>
  
         <TabsContent value="indicators">
