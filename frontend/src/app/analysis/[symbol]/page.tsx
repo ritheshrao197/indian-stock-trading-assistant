@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { TradingViewChart } from '@/components/TradingViewChart';
 import { useChartData } from '@/hooks/useChartData';
 import { Card } from '@/components/ui/card';
@@ -10,12 +10,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function StockAnalysisPage() {
   const params = useParams();
+  const router = useRouter();
   const symbol = (params.symbol as string) || "RELIANCE";
   const [timeframe, setTimeframe] = useState('1D');
   const { data, loading, indicators, refresh } = useChartData(symbol, timeframe);
 
   const [aiReport, setAiReport] = useState<any>(null);
   const [loadingReport, setLoadingReport] = useState(true);
+  const [allStocks, setAllStocks] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchReport = async () => {
@@ -35,13 +37,61 @@ export default function StockAnalysisPage() {
     fetchReport();
   }, [symbol]);
 
+  useEffect(() => {
+    const fetchAllStocks = async () => {
+      try {
+        const response = await fetch('/api/stock/daily-scans');
+        if (response.ok) {
+          const result = await response.json();
+          if (result && result.picks) {
+            setAllStocks(result.picks);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to fetch all stocks picks:", error);
+      }
+    };
+    fetchAllStocks();
+  }, []);
+
   const handleTimeframeChange = (tf: string) => {
     setTimeframe(tf);
     refresh();
   };
 
   return (
-    <div className="container mx-auto p-4 space-y-4">
+    <div className="container mx-auto p-4 space-y-6">
+      {/* Top Selector Panel */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <span className="text-[10px] text-indigo-400 uppercase tracking-widest font-black">AI Trading Terminal</span>
+          <div className="flex items-center space-x-3 mt-1">
+            <h1 className="text-2xl font-black text-white">{symbol}</h1>
+            <span className="text-slate-700">|</span>
+            <div className="relative">
+              <select
+                value={symbol}
+                onChange={(e) => router.push(`/analysis/${e.target.value}`)}
+                className="bg-[#0b101c] border border-slate-700 text-slate-200 text-xs rounded-xl pl-3 pr-8 py-1.5 focus:outline-none focus:border-indigo-500 cursor-pointer font-bold transition appearance-none"
+                style={{
+                  backgroundImage: `url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
+                  backgroundPosition: 'right 8px center',
+                  backgroundSize: '16px',
+                  backgroundRepeat: 'no-repeat'
+                }}
+              >
+                <option value="" disabled>Select Stock...</option>
+                {allStocks.map((stock) => (
+                  <option key={stock.symbol} value={stock.symbol}>
+                    {stock.symbol} — Target: ₹{stock.targetPrice.toFixed(2)} | SL: ₹{stock.stopLoss.toFixed(2)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <Tabs defaultValue="chart" className="w-full">
         <TabsList className="mb-4">
           <TabsTrigger value="chart">Chart</TabsTrigger>
