@@ -63,6 +63,10 @@ export default function StockAnalysisPage() {
               resistance: indicators?.supportResistance?.resistances || [],
               patterns: indicators?.patterns || [],
             }}
+            targets={{
+              target1: aiReport?.recommendation?.targets?.target_1,
+              stopLoss: aiReport?.recommendation?.stop_loss
+            }}
             onTimeframeChange={handleTimeframeChange}
           />
         </TabsContent>

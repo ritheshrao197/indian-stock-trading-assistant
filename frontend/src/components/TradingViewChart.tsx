@@ -50,6 +50,10 @@ interface TradingViewChartProps {
     resistance?: number[];
     patterns?: any[];
   };
+  targets?: {
+    target1?: number;
+    stopLoss?: number;
+  };
   className?: string;
   onTimeframeChange?: (timeframe: string) => void;
   onIndicatorToggle?: (indicator: string) => void;
@@ -68,6 +72,7 @@ export function TradingViewChart({
   symbol,
   data = [],
   indicators = {},
+  targets = {},
   className,
   onTimeframeChange,
   onIndicatorToggle,
@@ -224,7 +229,41 @@ export function TradingViewChart({
       rsiSeries.setData(rsiData);
       indicatorSeriesRef.current['rsi'] = rsiSeries;
     }
-  }, [indicators, visibleIndicators]);
+
+    // Add AI Prediction Target 1
+    if (targets?.target1 && data.length > 0) {
+      const targetLine = chartRef.current.addSeries(LineSeries, {
+        color: '#10b981',
+        lineWidth: 2,
+        lineStyle: LineStyle.Dashed,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      const targetData: LineData[] = [
+        { time: (new Date(data[0].date).getTime() / 1000) as UTCTimestamp, value: targets.target1 },
+        { time: (new Date(data[data.length - 1].date).getTime() / 1000) as UTCTimestamp, value: targets.target1 },
+      ];
+      targetLine.setData(targetData);
+      indicatorSeriesRef.current['ai_target1'] = targetLine;
+    }
+
+    // Add AI Prediction Stop Loss
+    if (targets?.stopLoss && data.length > 0) {
+      const stopLossLine = chartRef.current.addSeries(LineSeries, {
+        color: '#ef4444',
+        lineWidth: 2,
+        lineStyle: LineStyle.Dashed,
+        priceLineVisible: false,
+        lastValueVisible: false,
+      });
+      const stopLossData: LineData[] = [
+        { time: (new Date(data[0].date).getTime() / 1000) as UTCTimestamp, value: targets.stopLoss },
+        { time: (new Date(data[data.length - 1].date).getTime() / 1000) as UTCTimestamp, value: targets.stopLoss },
+      ];
+      stopLossLine.setData(stopLossData);
+      indicatorSeriesRef.current['ai_stoploss'] = stopLossLine;
+    }
+  }, [indicators, visibleIndicators, targets, data]);
 
   // Update chart data
   const updateChartData = useCallback((newData: any[]) => {
