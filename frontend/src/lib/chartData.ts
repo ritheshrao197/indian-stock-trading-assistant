@@ -333,4 +333,88 @@ export class ChartDataService {
 
     return clusters.map(cluster => cluster.reduce((a, b) => a + b, 0) / cluster.length);
   }
+
+  detectPatterns(): any[] {
+    if (this.data.length < 5) return [];
+    
+    const markers: any[] = [];
+    
+    for (let i = 1; i < this.data.length; i++) {
+      const current = this.data[i];
+      const prev = this.data[i - 1];
+      const time = (new Date(current.date).getTime() / 1000) as UTCTimestamp;
+      
+      const body = Math.abs(current.close - current.open);
+      const range = current.high - current.low || 1;
+      const bodyRatio = body / range;
+      
+      const isGreen = current.close > current.open;
+      const isRed = current.close < current.open;
+      
+      const upperShadow = current.high - Math.max(current.open, current.close);
+      const lowerShadow = Math.min(current.open, current.close) - current.low;
+      
+      // 1. Doji
+      if (bodyRatio < 0.08 && range > (current.close * 0.002)) {
+        markers.push({
+          time,
+          position: 'inBar',
+          color: '#a855f7',
+          shape: 'circle',
+          text: 'Doji',
+        });
+        continue;
+      }
+      
+      // 2. Hammer (Bullish Reversal)
+      if (lowerShadow > body * 1.8 && upperShadow < body * 0.5 && bodyRatio > 0.1 && bodyRatio < 0.35) {
+        markers.push({
+          time,
+          position: 'belowBar',
+          color: '#22c55e',
+          shape: 'arrowUp',
+          text: 'Hammer',
+        });
+        continue;
+      }
+      
+      // 3. Shooting Star (Bearish Reversal)
+      if (upperShadow > body * 1.8 && lowerShadow < body * 0.5 && bodyRatio > 0.1 && bodyRatio < 0.35) {
+        markers.push({
+          time,
+          position: 'aboveBar',
+          color: '#ef4444',
+          shape: 'arrowDown',
+          text: 'Sh. Star',
+        });
+        continue;
+      }
+      
+      // 4. Bullish Engulfing
+      if (isGreen && prev.close < prev.open && current.close > prev.open && current.open < prev.close) {
+        markers.push({
+          time,
+          position: 'belowBar',
+          color: '#22c55e',
+          shape: 'arrowUp',
+          text: 'B. Engulfing',
+        });
+        continue;
+      }
+      
+      // 5. Bearish Engulfing
+      if (isRed && prev.close > prev.open && current.close < prev.open && current.open > prev.close) {
+        markers.push({
+          time,
+          position: 'aboveBar',
+          color: '#ef4444',
+          shape: 'arrowDown',
+          text: 'Bear. Engulfing',
+        });
+        continue;
+      }
+    }
+    
+    return markers;
+  }
 }

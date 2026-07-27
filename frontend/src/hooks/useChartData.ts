@@ -47,6 +47,7 @@ export function useChartData(symbol: string, timeframe: string = '1D') {
     const rsi = service.calculateRSI(14);
     const macd = service.calculateMACD(12, 26, 9);
     const supportResistance = service.findSupportResistance();
+    const patterns = service.detectPatterns();
 
     return {
       ema: [
@@ -58,6 +59,7 @@ export function useChartData(symbol: string, timeframe: string = '1D') {
       rsi: { data: rsi },
       macd: macd,
       supportResistance: supportResistance,
+      patterns: patterns,
     };
   }, [service, data]);
 

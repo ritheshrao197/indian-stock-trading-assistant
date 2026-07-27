@@ -41,13 +41,14 @@ interface TradingViewChartProps {
   symbol: string;
   data: any[];
   indicators?: {
-    ema?: { period: number; color: string; data: any[] };
-    sma?: { period: number; color: string; data: any[] };
-    rsi?: { data: any[] };
-    macd?: { histogram: any[]; signal: any[]; macd: any[] };
-    volume?: { data: any[] };
+    ema?: any;
+    sma?: any;
+    rsi?: any;
+    macd?: any;
+    volume?: any;
     support?: number[];
     resistance?: number[];
+    patterns?: any[];
   };
   className?: string;
   onTimeframeChange?: (timeframe: string) => void;
@@ -88,6 +89,7 @@ export function TradingViewChart({
     volume: true,
     support: true,
     resistance: true,
+    patterns: true,
   });
   const [drawingTools, setDrawingTools] = useState<DrawingTool[]>([
     { id: 'trendline', name: 'Trend Line', icon: <ArrowUpRight size={16} />, active: false },
@@ -360,6 +362,17 @@ export function TradingViewChart({
       chart.remove();
     };
   }, [isFullscreen, data, updateChartData]);
+
+  // Apply candlestick patterns as markers
+  useEffect(() => {
+    if (candleSeriesRef.current) {
+      if (visibleIndicators.patterns && indicators.patterns) {
+        (candleSeriesRef.current as any).setMarkers(indicators.patterns);
+      } else {
+        (candleSeriesRef.current as any).setMarkers([]);
+      }
+    }
+  }, [indicators.patterns, visibleIndicators.patterns]);
 
   // Handle timeframe change
   const handleTimeframeChange = (tf: string) => {
