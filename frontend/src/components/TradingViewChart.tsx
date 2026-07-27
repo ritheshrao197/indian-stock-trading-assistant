@@ -119,8 +119,12 @@ export function TradingViewChart({
   const updateIndicators = useCallback((data: any[]) => {
     // Clear existing indicator series
     Object.values(indicatorSeriesRef.current).forEach(series => {
-      if (chartRef.current) {
-        chartRef.current.removeSeries(series);
+      if (series && chartRef.current) {
+        try {
+          chartRef.current.removeSeries(series);
+        } catch (e) {
+          console.warn("Failed to remove series:", e);
+        }
       }
     });
     indicatorSeriesRef.current = {};
