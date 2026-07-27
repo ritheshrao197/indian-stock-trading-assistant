@@ -29,6 +29,54 @@ export default function Dashboard() {
   const [watchlist, setWatchlist] = useState<StockItem[]>(initialWatchlist);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStock, setSelectedStock] = useState<StockItem>(initialWatchlist[0]);
+  const [newSymbol, setNewSymbol] = useState("");
+
+  const handleAddStock = () => {
+    if (!newSymbol.trim()) return;
+    const symbol = newSymbol.trim().toUpperCase();
+    
+    if (watchlist.some(s => s.symbol === symbol)) {
+      setNewSymbol("");
+      return;
+    }
+    
+    let hash = 0;
+    for (let i = 0; i < symbol.length; i++) {
+      hash = symbol.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const seed = Math.abs(hash) % 100;
+    const price = seed * 45 + 120;
+    const change = (seed % 5 - 2) * 2.3;
+    const changePercent = (change / price) * 100;
+    const recommendations: StockItem['recommendation'][] = ["Strong Buy", "Buy", "Hold", "Sell", "Strong Sell"];
+    const recommendation = recommendations[seed % 5];
+    const confidence = 50 + (seed % 45);
+    const volume = (seed * 0.15 + 1.0).toFixed(1) + "M";
+    
+    const sparkline = [];
+    let p = price * 0.95;
+    for (let j = 0; j < 7; j++) {
+      p += (Math.sin(j + seed) * (price * 0.015));
+      sparkline.push(p);
+    }
+    sparkline.push(price);
+
+    const newStock: StockItem = {
+      symbol,
+      name: `${symbol} Ltd.`,
+      price,
+      change,
+      changePercent,
+      recommendation,
+      confidence,
+      volume,
+      sparkline
+    };
+
+    setWatchlist([newStock, ...watchlist]);
+    setSelectedStock(newStock);
+    setNewSymbol("");
+  };
 
   const filteredWatchlist = watchlist.filter(stock => 
     stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -82,12 +130,30 @@ export default function Dashboard() {
         {/* Watchlist Section */}
         <div className="xl:col-span-2 space-y-6">
           <div className="glass-panel p-6 rounded-2xl">
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <h3 className="text-lg font-bold flex items-center space-x-2">
                 <span>🌟</span>
                 <span>My Scan Watchlist</span>
               </h3>
-              <span className="text-xs text-slate-400">{filteredWatchlist.length} Stocks</span>
+              
+              <div className="flex items-center space-x-2">
+                <input
+                  type="text"
+                  placeholder="ADD SYMBOL (e.g. ITC)"
+                  value={newSymbol}
+                  onChange={(e) => setNewSymbol(e.target.value.toUpperCase())}
+                  className="px-3 py-1.5 rounded-lg bg-[#0e1322] border border-[rgba(255,255,255,0.06)] text-white placeholder-slate-500 text-xs focus:outline-none focus:border-indigo-500 transition w-36 sm:w-44"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleAddStock();
+                  }}
+                />
+                <button
+                  onClick={handleAddStock}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition whitespace-nowrap"
+                >
+                  + Add
+                </button>
+              </div>
             </div>
             
             <div className="overflow-x-auto">
@@ -202,7 +268,7 @@ export default function Dashboard() {
 
               <div className="pt-2">
                 <Link 
-                  href={`/analysis?symbol=${selectedStock.symbol}`}
+                  href={`/analysis/${selectedStock.symbol}`}
                   className="block w-full py-3 text-center bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded-xl text-xs font-bold tracking-wide transition shadow-lg shadow-indigo-600/20"
                 >
                   Launch Full AI Analysis Screen

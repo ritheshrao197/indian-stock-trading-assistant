@@ -52,3 +52,86 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+/* Custom scrollbar for chart container */
+.chart-container::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.chart-container::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+.chart-container::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 2px;
+}
+
+.chart-container::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* Lightweight charts customizations */
+.lw-chart {
+  background: transparent !important;
+}
+
+.lw-chart .lw-chart-grid .lw-grid-line {
+  stroke: #334155 !important;
+  opacity: 0.5;
+}
+
+.lw-chart .lw-chart-cursor .lw-cursor-line {
+  stroke: #475569 !important;
+}
+
+.lw-chart .lw-chart-cursor .lw-cursor-label {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+  border-color: #334155 !important;
+}
+
+/* Indicator overlay animations */
+@keyframes fadeInIndicator {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.indicator-overlay {
+  animation: fadeInIndicator 0.3s ease-out;
+}
+
+/* Chart tooltip */
+.chart-tooltip {
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 8px 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .chart-controls {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .chart-controls button {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+
+  .chart-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
