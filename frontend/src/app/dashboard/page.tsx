@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 
 // Mock live data for watchlist
@@ -30,6 +30,28 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStock, setSelectedStock] = useState<StockItem>(initialWatchlist[0]);
   const [newSymbol, setNewSymbol] = useState("");
+  
+  const [picks, setPicks] = useState<any[]>([]);
+  const [activePickType, setActivePickType] = useState<'BUY' | 'SHORT' | 'CALL'>('BUY');
+  const [expandedPickSymbol, setExpandedPickSymbol] = useState<string | null>(null);
+  const [loadingPicks, setLoadingPicks] = useState(true);
+
+  useEffect(() => {
+    const fetchPicks = async () => {
+      try {
+        const response = await fetch('/api/stock/daily-scans');
+        const result = await response.json();
+        if (result && result.picks) {
+          setPicks(result.picks);
+        }
+      } catch (error) {
+        console.error("Failed to fetch daily scans:", error);
+      } finally {
+        setLoadingPicks(false);
+      }
+    };
+    fetchPicks();
+  }, []);
 
   const handleAddStock = () => {
     if (!newSymbol.trim()) return;
@@ -278,6 +300,118 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* AI Daily Market Scanner & Picks */}
+      <div className="glass-panel p-6 rounded-2xl bg-[#0c1221]/90">
+        <div className="border-b border-[rgba(255,255,255,0.06)] pb-4 mb-6">
+          <span className="text-[10px] text-indigo-400 uppercase tracking-widest font-black">AI Daily Market Scanner</span>
+          <h3 className="text-xl font-bold text-white mt-1">Daily Trading Signals & Picks</h3>
+          <p className="text-xs text-slate-400 mt-1">Deep indicators scan on NSE Blue-chip stocks. Select a card to view the detailed AI report.</p>
+        </div>
+
+        {/* Tab Filters */}
+        <div className="flex flex-wrap gap-2 mb-6">
+          <button
+            onClick={() => setActivePickType('BUY')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition select-none focus:outline-none ${activePickType === 'BUY' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-[#0b101c] text-slate-400 border border-transparent hover:text-white'}`}
+          >
+            🟢 BUY PICKS (LONG)
+          </button>
+          <button
+            onClick={() => setActivePickType('SHORT')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition select-none focus:outline-none ${activePickType === 'SHORT' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' : 'bg-[#0b101c] text-slate-400 border border-transparent hover:text-white'}`}
+          >
+            🔴 SELL / SHORT PICKS
+          </button>
+          <button
+            onClick={() => setActivePickType('CALL')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition select-none focus:outline-none ${activePickType === 'CALL' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'bg-[#0b101c] text-slate-400 border border-transparent hover:text-white'}`}
+          >
+            ⚡ OPTION CALL SQUEEZES
+          </button>
+        </div>
+
+        {/* Picks Grid */}
+        {loadingPicks ? (
+          <div className="flex flex-col items-center py-12 space-y-4">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+            <p className="text-xs text-slate-500">Scanning indicators...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {picks
+              .filter(p => {
+                if (activePickType === 'BUY') return p.type === 'BUY';
+                if (activePickType === 'SHORT') return p.type === 'SHORT' || p.type === 'SELL';
+                if (activePickType === 'CALL') return p.type === 'CALL';
+                return false;
+              })
+              .map(p => (
+                <div 
+                  key={p.symbol}
+                  className={`p-5 rounded-2xl bg-[#090d18] border border-[rgba(255,255,255,0.04)] hover:border-slate-700 transition flex flex-col space-y-4 cursor-pointer`}
+                  onClick={() => setExpandedPickSymbol(expandedPickSymbol === p.symbol ? null : p.symbol)}
+                >
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h4 className="text-base font-extrabold text-white">{p.symbol}</h4>
+                      <p className="text-[10px] text-slate-500">{p.name}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${p.type === 'BUY' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : p.type === 'CALL' ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'}`}>
+                      {p.type}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 bg-[#060910] p-3 rounded-xl text-center">
+                    <div>
+                      <p className="text-[9px] text-slate-500 uppercase">Trigger</p>
+                      <p className="text-xs font-bold text-slate-200">₹{p.price.toFixed(2)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] text-slate-500 uppercase">Target 1</p>
+                      <p className="text-xs font-bold text-emerald-400">₹{p.targetPrice.toFixed(2)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[9px] text-slate-500 uppercase">Stop Loss</p>
+                      <p className="text-xs font-bold text-rose-400">₹{p.stopLoss.toFixed(2)}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="truncate max-w-[200px] text-slate-300">🎯 {p.reason}</span>
+                    <span className="text-[9px] text-indigo-400 font-bold uppercase">{expandedPickSymbol === p.symbol ? 'Collapse ▲' : 'View Report ▼'}</span>
+                  </div>
+
+                  {/* Expandable Why Report */}
+                  {expandedPickSymbol === p.symbol && (
+                    <div className="pt-3 border-t border-[rgba(255,255,255,0.05)] space-y-3 animate-fadeIn">
+                      <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
+                        <div className="bg-[#0b101c] p-2 rounded-lg">
+                          <p className="text-slate-500">RSI</p>
+                          <p className="font-extrabold text-indigo-400 mt-0.5">{p.indicators.rsi}</p>
+                        </div>
+                        <div className="bg-[#0b101c] p-2 rounded-lg">
+                          <p className="text-slate-500">MACD</p>
+                          <p className="font-extrabold text-indigo-400 mt-0.5">{p.indicators.macd}</p>
+                        </div>
+                        <div className="bg-[#0b101c] p-2 rounded-lg">
+                          <p className="text-slate-500">Volume</p>
+                          <p className="font-extrabold text-indigo-400 mt-0.5">{p.indicators.volumeSpread}</p>
+                        </div>
+                      </div>
+
+                      <div className="p-3 bg-slate-950/60 rounded-xl space-y-1">
+                        <p className="text-[9px] font-black uppercase text-indigo-400 tracking-wider">AI Insight & Analysis</p>
+                        <p className="text-[11px] text-slate-300 leading-relaxed">{p.whyReport}</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
+
     </div>
   );
 }
