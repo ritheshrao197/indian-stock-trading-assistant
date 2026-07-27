@@ -360,19 +360,27 @@ export function TradingViewChart({
     return () => {
       window.removeEventListener('resize', handleResize);
       chart.remove();
+      candleSeriesRef.current = null;
+      volumeSeriesRef.current = null;
+      chartRef.current = null;
     };
   }, [isFullscreen, data, updateChartData]);
 
   // Apply candlestick patterns as markers
   useEffect(() => {
-    if (candleSeriesRef.current) {
-      if (visibleIndicators.patterns && indicators.patterns) {
-        (candleSeriesRef.current as any).setMarkers(indicators.patterns);
-      } else {
-        (candleSeriesRef.current as any).setMarkers([]);
+    const series = candleSeriesRef.current;
+    if (series && typeof (series as any).setMarkers === 'function') {
+      try {
+        if (visibleIndicators.patterns && indicators.patterns) {
+          (series as any).setMarkers(indicators.patterns);
+        } else {
+          (series as any).setMarkers([]);
+        }
+      } catch (err) {
+        console.warn("Failed to set markers on candlestick series:", err);
       }
     }
-  }, [indicators.patterns, visibleIndicators.patterns]);
+  }, [indicators.patterns, visibleIndicators.patterns, data]);
 
   // Handle timeframe change
   const handleTimeframeChange = (tf: string) => {
